@@ -14,7 +14,7 @@
      الصق رابط الـ API (Web App URL اللي بينتهي بـ /exec) بين العلامتين.
      كلمة السر لا تُكتب هنا أبدًا؛ كل مستخدم بيكتبها مرة واحدة في الإعدادات. */
   window.ATTENDANCE_CONFIG = {
-    API_URL: 'https://script.google.com/macros/s/AKfycbyVMQbhbkNQaGXZcoz7oz3xvviqjPA8pzqyzm9fbmEuXswLkbBNduHHeHSsmcqZl46NPA/exec'
+    API_URL: 'https://script.google.com/macros/s/AKfycbzUlbJV20aSXiMlfvWlCWlXhyz-ZgfV1Q1yy7vJf_fB19csO65gZog0ZlHZVSrSQqrE8w/exec'
   };
 </script>
 
@@ -346,11 +346,11 @@ function annualTicks(a) {
   }
   return `<div class="ticks" role="img" aria-label="${esc(`الاعتيادى: أخد ${a.taken}، مخصوم ${a.deducted}، المتبقي ${a.remaining} من ${a.entitlement}`)}">${h}</div>`;
 }
-const badge = p => `<span class="badge ${typeClass(p.type)}">${esc(p.label)}</span>`;
+const badge = p => `<span class="badge ${typeClass(p.type)}">${esc(p.label)}${p.hours ? ' · ' + p.hours + ' س' : ''}</span>`;
 const fig = (n, neg) => `<span class="fig num${neg ? ' neg' : ''}">${n == null ? '؟' : n}</span>`;
 const deductRule = r => r && r.deductionMode === 'PER_EXTRA'
   ? `كل إذن بعد ${r.permissionsPerMonth} في الشهر يخصم يوم من الاعتيادى.`
-  : `4 أذونات في الشهر لو وصلت سبع ساعات  بيتخصم يوم واحد من الاعتيادى عن الشهر ده.`;
+  : `لو الأذونات في الشهر زادت عن ${r ? r.permissionsPerMonth : 3} بيتخصم يوم واحد من الاعتيادى عن الشهر ده.`;
 
 /* ============================== التوجيه ============================== */
 function route() {
@@ -468,7 +468,7 @@ function renderHome() {
   const inFy = fy.from <= ov.today && ov.today <= fy.to;
   const rows = ov.employees.map(e => {
     const a = e.annual, c = e.casual, q = e.quota;
-    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">حضور</span>';
+    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">لسه ما اتسجلش</span>';
     return `<tr>
       <td class="who"><div><a href="#/e/${encodeURIComponent(e.key)}">${esc(e.name)}</a>${e.nursing ? '<small>ساعة رضاعة مسائى</small>' : ''}</div></td>
       <td class="today" data-label="${inFy ? 'النهاردة' : 'حالة اليوم'}">${inFy ? todayHtml : '<span class="muted">خارج السنة المعروضة</span>'}</td>
@@ -476,7 +476,7 @@ function renderHome() {
         <span class="cap ${a.deducted ? 'red' : ''}">${a.entitlement == null ? 'حدّد الرصيد في الصف 3' : 'من ' + a.entitlement + (a.deducted ? '، منها خصم أذونات ' + a.deducted : '')}</span></td>
       <td data-label="عارضة (أخد ${c.used} من ${c.entitlement})">${tally(c.used, c.entitlement, 'var(--casual)', `العارضة: أخد ${c.used} من ${c.entitlement}`)}</td>
       <td data-label="أذونات ${esc(q.label)}"><div class="cell-tally">${tally(q.counted, q.allowed, 'var(--perm)', `الأذونات: ${q.counted} من ${q.allowed}`)}</div>
-        ${q.excess ? `<span class="cap red">تعدّى الحد بـ ${q.excess}</span>` : (q.permissions > q.counted ? `<span class="cap">معفى منها ${q.permissions - q.counted}</span>` : '')}</td>
+        ${e.hours && e.hours.v2 ? `<span class="cap${e.hours.acc >= e.hours.alert ? ' red' : ''}">${e.hours.acc} من ${e.hours.limit} س</span> ` : ''}${q.excess ? `<span class="cap red">تعدّى الحد بـ ${q.excess}</span>` : (q.permissions > q.counted ? `<span class="cap">معفى منها ${q.permissions - q.counted}</span>` : '')}</td>
       </tr>`;
   }).join('');
   setMain(`
@@ -493,7 +493,7 @@ function renderHome() {
 function renderEmployee() {
   const r = S.report, a = r.annual, c = r.casual, q = r.quota, t = r.totals, fy = r.fiscalYear, rules = r.rules;
   const exempt = q.permissions - q.counted;
-  const ab = r.absence;
+  const ab = r.absence, hrs = r.hours;
   const curMonth = q.month;
   const factItems = [['مأموريات', t.mission], ['المقر الرئيسي', t.head_office], ['نيابة إدارية', t.prosecution], ['تأخير', t.late], ['أخرى', t.other]]
     .filter(x => x[1] > 0).map(x => `<div><dt>${x[0]}</dt><dd class="num">${x[1]}</dd></div>`).join('');
@@ -539,7 +539,13 @@ function renderEmployee() {
         <div style="margin:10px 0 6px">${tally(q.counted, q.allowed, 'var(--perm)', `الأذونات: ${q.counted} من ${q.allowed}`)}</div>
         <div class="line">المحسوب: <b class="num">${q.counted}</b> من ${q.allowed}</div>
         ${exempt > 0 ? `<div class="line muted">غير محسوب: <b class="num">${exempt}</b></div>` : ''}
-        ${q.excess ? `<div class="line red">تعدّى الحد، بيتخصم يوم من الاعتيادى</div>` : ''}</div>
+        ${hrs.v2 ? `<div class="line" style="margin-top:8px">ساعات الأذونات هذا الشهر: <b class="num">${hrs.month}</b></div>
+        ${hrs.acc >= hrs.alert ? `<div class="line red">⚠ تنبيه: وصلت ${hrs.acc} ساعة، باقي ${hrs.left} قبل خصم يوم اعتيادى</div>` : ''}
+        <div class="line">العدّاد الحالي: <b class="num">${hrs.acc}</b> من ${hrs.limit} ساعات${hrs.left > 0 ? ` — باقي <b class="num">${hrs.left}</b> ساعة قبل خصم يوم اعتيادى` : ''}</div>
+        <div style="margin:6px 0">${tally(hrs.acc, hrs.limit, 'var(--perm)', `ساعات: ${hrs.acc} من ${hrs.limit}`)}</div>
+        ${hrs.deducted ? `<div class="line red">اتخصم هذا الشهر: ${hrs.deducted} يوم اعتيادى</div>` : ''}
+        ${hrs.noHours ? `<div class="line muted">أذونات بدون ساعات مسجلة: ${hrs.noHours}</div>` : ''}
+        ${q.excess ? `<div class="line red">تعدّى عدد الأذونات المسموح (${q.allowed})</div>` : ''}` : (q.excess ? `<div class="line red">تعدّى الحد، بيتخصم يوم من الاعتيادى</div>` : '')}</div>
     </div>
     ${ab.allowed == null ? '<p class="hint">حد أيام الغياب الشهري غير محدد. اكتبه لهذا الشهر في شيت "الحد الشهري".</p>' : `<div class="notice${ab.excess ? '' : ' info'}" role="status">أيام الغياب في ${esc(ab.label)}: <b class="num">${ab.count}</b> من ${ab.allowed} مسموح بدون خصم حوافز${ab.excess ? ' — <b>تجاوز الحد بـ ' + ab.excess + '، هيتخصم من الحوافز</b>' : ''}</div>`}
     ${factItems ? `<dl class="facts">${factItems}</dl>` : '<div style="height:18px"></div>'}
@@ -554,7 +560,9 @@ function renderEmployee() {
       <li>السنة المالية من ${fmtDMY(fy.from)} إلى ${fmtDMY(fy.to)} (شيت "${esc(fy.sheet.trim())}").</li>
       <li>العارضة ${rules.casualEntitlement} أيام في السنة.</li>
       <li>أيام الغياب (عارضة + اعتيادى) المسموحة في الشهر بدون خصم حوافز: ${ab.allowed == null ? 'غير محددة' : ab.allowed}.</li>
-      ${!rules.insuranceCounts ? '<li>"إذن تأمينى موثق" مش بيتحسب من الأذونات.</li>' : ''}
+      <li>الأذونات المسموحة ${rules.permissionsPerMonth} في الشهر. ${esc(deductRule(rules))}</li>
+      ${rules.nursingEveningExempt ? '<li>الإذن المسائى لصاحبة "ساعة رضاعة" مش بيتحسب من الأذونات.</li>' : ''}
+      ${!rules.insuranceCounts ? '<li>"إذن تأمينى" مش بيتحسب من الأذونات.</li>' : ''}
       ${!rules.lateCounts ? '<li>"تأخير" بيتسجل لكن مش بيتحسب كإذن.</li>' : ''}
       </ul></details>`);
 
