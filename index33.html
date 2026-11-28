@@ -14,7 +14,7 @@
      الصق رابط الـ API (Web App URL اللي بينتهي بـ /exec) بين العلامتين.
      كلمة السر لا تُكتب هنا أبدًا؛ كل مستخدم بيكتبها مرة واحدة في الإعدادات. */
   window.ATTENDANCE_CONFIG = {
-    API_URL: 'https://script.google.com/macros/s/AKfycbyVMQbhbkNQaGXZcoz7oz3xvviqjPA8pzqyzm9fbmEuXswLkbBNduHHeHSsmcqZl46NPA/exec'   // الصق رابط الـ Web App (ينتهي بـ /exec) بدل الكلام ده
+    API_URL: 'https://script.google.com/macros/s/AKfycbzUlbJV20aSXiMlfvWlCWlXhyz-ZgfV1Q1yy7vJf_fB19csO65gZog0ZlHZVSrSQqrE8w/exec'   // الصق رابط الـ Web App (ينتهي بـ /exec) بدل الكلام ده
   };
 </script>
 
@@ -242,6 +242,18 @@ details.more .chips{margin-top:8px}
   .bar select{order:3;flex:1 1 100%}
 }
 @media (max-width:420px){ .row2{grid-template-columns:1fr} }
+.stmt{background:#fff;color:#000;padding:18px;border:1px solid var(--rule);font-family:'Times New Roman',serif}
+.stmt .hd{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px;align-items:start;font-size:12px;font-weight:700;text-align:center}
+.stmt .box{border:1px solid #000;padding:6px;margin-top:4px}
+.stmt img{max-height:70px}
+.stmt h2{text-align:center;font-size:19px;margin:14px 0 4px;color:#000}
+.stmt .br{text-align:center;font-weight:700;text-decoration:underline;font-size:17px;margin-bottom:8px}
+.stmt table{width:100%;border-collapse:collapse;font-size:13px;text-align:center;min-width:760px}
+.stmt th,.stmt td{border:1px solid #000;padding:5px 4px;vertical-align:middle}
+.stmt th{background:#eee}.stmt .b{font-weight:700}.stmt .sm{font-size:11px}
+.stmt .sig{display:flex;justify-content:space-between;margin:18px 30px;font-weight:700;font-size:14px}
+.stmt .ft{text-align:center;font-size:11px;border-top:1px solid #000;margin-top:14px;padding-top:6px}
+@media print{@page{size:A4 landscape;margin:10mm}.bar,.noprint{display:none!important}body{background:#fff}main{padding:0!important;max-width:none!important}.stmt{border:0;padding:0}.stmt table{min-width:0}}
 </style>
 </head>
 <body>
@@ -253,6 +265,7 @@ details.more .chips{margin-top:8px}
     </a>
     <label class="sr-only" for="fySel">السنة المالية</label>
     <select id="fySel" hidden></select>
+    <a class="icon-btn" href="#/statement" title="الكشف الشهري" style="width:auto;padding:0 12px;font-size:14px;text-decoration:none;color:inherit;display:inline-flex;align-items:center">الكشف الشهري</a>
     <button class="icon-btn" id="btnSettings" aria-label="تسجيل الخروج" title="تسجيل الخروج"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg>
     </button>
   </div>
@@ -282,6 +295,7 @@ details.more .chips{margin-top:8px}
       </details>
     </fieldset>
     <label class="field" id="recDestWrap" hidden><span>الجهة</span><input id="recDest" maxlength="150" autocomplete="off" placeholder="مثال: المديرية"></label>
+    <label class="field" id="recHoursWrap" hidden><span>عدد ساعات الإذن</span><input id="recHours" type="number" inputmode="decimal" step="0.25" min="0.25" max="12" placeholder="مثال: 2"></label>
     <label class="field"><span>ملاحظة (اختياري)</span><input id="recNotes" maxlength="250" autocomplete="off"></label>
     <div class="actions" id="recActions">
       <button class="btn primary" type="submit" id="recSubmit">تسجيل</button>
@@ -385,7 +399,7 @@ function annualTicks(a) {
   }
   return `<div class="ticks" role="img" aria-label="${esc(`الاعتيادى: أخد ${a.taken}، مخصوم ${a.deducted}، المتبقي ${a.remaining} من ${a.entitlement}`)}">${h}</div>`;
 }
-const badge = p => `<span class="badge ${typeClass(p.type)}">${esc(p.label)}</span>`;
+const badge = p => `<span class="badge ${typeClass(p.type)}">${esc(p.label)}${p.hours ? ' · ' + p.hours + ' س' : ''}</span>`;
 const fig = (n, neg) => `<span class="fig num${neg ? ' neg' : ''}">${n == null ? '؟' : n}</span>`;
 const deductRule = r => r && r.deductionMode === 'PER_EXTRA'
   ? `كل إذن بعد ${r.permissionsPerMonth} في الشهر يخصم يوم من الاعتيادى.`
@@ -395,6 +409,7 @@ const deductRule = r => r && r.deductionMode === 'PER_EXTRA'
 function route() {
   const h = decodeURIComponent(location.hash || '#/');
   const m = h.match(/^#\/e\/(.+)$/);
+  if (h === '#/statement') return { name: 'statement' };
   return m ? { name: 'emp', key: m[1] } : { name: 'home' };
 }
 window.addEventListener('hashchange', () => { S.logFilter = 'all'; S.monthFilter = null; show(); window.scrollTo(0, 0); });
@@ -436,7 +451,7 @@ $('#fySel').addEventListener('change', e => { S.fy = e.target.value; store.set('
 async function show() {
   if (!S.meta) return;
   const r = route();
-  if (r.name === 'emp') await loadEmployee(r.key); else renderHome();
+  if (r.name === 'emp') await loadEmployee(r.key); else if (r.name === 'statement') renderStatement(); else renderHome();
 }
 async function loadEmployee(key) {
   skeleton();
@@ -515,7 +530,7 @@ function renderHome() {
   const inFy = fy.from <= ov.today && ov.today <= fy.to;
   const rows = ov.employees.map(e => {
     const a = e.annual, c = e.casual, q = e.quota;
-    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">حضور</span>';
+    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">لسه ما اتسجلش</span>';
     return `<tr>
       <td class="who"><div><a href="#/e/${encodeURIComponent(e.key)}">${esc(e.name)}</a>${e.nursing ? '<small>ساعة رضاعة مسائى</small>' : ''}</div></td>
       <td class="today" data-label="${inFy ? 'النهاردة' : 'حالة اليوم'}">${inFy ? todayHtml : '<span class="muted">خارج السنة المعروضة</span>'}</td>
@@ -523,7 +538,7 @@ function renderHome() {
         <span class="cap ${a.deducted ? 'red' : ''}">${a.entitlement == null ? 'حدّد الرصيد في الصف 3' : 'من ' + a.entitlement + (a.deducted ? '، منها خصم أذونات ' + a.deducted : '')}</span></td>
       <td data-label="عارضة (أخد ${c.used} من ${c.entitlement})">${tally(c.used, c.entitlement, 'var(--casual)', `العارضة: أخد ${c.used} من ${c.entitlement}`)}</td>
       <td data-label="أذونات ${esc(q.label)}"><div class="cell-tally">${tally(q.counted, q.allowed, 'var(--perm)', `الأذونات: ${q.counted} من ${q.allowed}`)}</div>
-        ${q.excess ? `<span class="cap red">تعدّى الحد بـ ${q.excess}</span>` : (q.permissions > q.counted ? `<span class="cap">معفى منها ${q.permissions - q.counted}</span>` : '')}</td>
+        ${e.hours && e.hours.v2 ? `<span class="cap${e.hours.acc >= e.hours.alert ? ' red' : ''}">${e.hours.acc} من ${e.hours.limit} س</span> ` : ''}${q.excess ? `<span class="cap red">تعدّى الحد بـ ${q.excess}</span>` : (q.permissions > q.counted ? `<span class="cap">معفى منها ${q.permissions - q.counted}</span>` : '')}</td>
       <td class="act"><button class="btn small primary" data-rec="${esc(e.key)}">تسجيل</button></td></tr>`;
   }).join('');
   setMain(`
@@ -541,7 +556,7 @@ function renderHome() {
 function renderEmployee() {
   const r = S.report, a = r.annual, c = r.casual, q = r.quota, t = r.totals, fy = r.fiscalYear, rules = r.rules;
   const exempt = q.permissions - q.counted;
-  const ab = r.absence;
+  const ab = r.absence, hrs = r.hours;
   const curMonth = q.month;
   const factItems = [['مأموريات', t.mission], ['المقر الرئيسي', t.head_office], ['نيابة إدارية', t.prosecution], ['تأخير', t.late], ['أخرى', t.other]]
     .filter(x => x[1] > 0).map(x => `<div><dt>${x[0]}</dt><dd class="num">${x[1]}</dd></div>`).join('');
@@ -591,7 +606,13 @@ function renderEmployee() {
         <div style="margin:10px 0 6px">${tally(q.counted, q.allowed, 'var(--perm)', `الأذونات: ${q.counted} من ${q.allowed}`)}</div>
         <div class="line">المحسوب: <b class="num">${q.counted}</b> من ${q.allowed}</div>
         ${exempt > 0 ? `<div class="line muted">غير محسوب: <b class="num">${exempt}</b></div>` : ''}
-        ${q.excess ? `<div class="line red">تعدّى الحد، بيتخصم يوم من الاعتيادى</div>` : ''}</div>
+        ${hrs.v2 ? `<div class="line" style="margin-top:8px">ساعات الأذونات هذا الشهر: <b class="num">${hrs.month}</b></div>
+        ${hrs.acc >= hrs.alert ? `<div class="line red">⚠ تنبيه: وصلت ${hrs.acc} ساعة، باقي ${hrs.left} قبل خصم يوم اعتيادى</div>` : ''}
+        <div class="line">العدّاد الحالي: <b class="num">${hrs.acc}</b> من ${hrs.limit} ساعات${hrs.left > 0 ? ` — باقي <b class="num">${hrs.left}</b> ساعة قبل خصم يوم اعتيادى` : ''}</div>
+        <div style="margin:6px 0">${tally(hrs.acc, hrs.limit, 'var(--perm)', `ساعات: ${hrs.acc} من ${hrs.limit}`)}</div>
+        ${hrs.deducted ? `<div class="line red">اتخصم هذا الشهر: ${hrs.deducted} يوم اعتيادى</div>` : ''}
+        ${hrs.noHours ? `<div class="line muted">أذونات بدون ساعات مسجلة: ${hrs.noHours}</div>` : ''}
+        ${q.excess ? `<div class="line red">تعدّى عدد الأذونات المسموح (${q.allowed})</div>` : ''}` : (q.excess ? `<div class="line red">تعدّى الحد، بيتخصم يوم من الاعتيادى</div>` : '')}</div>
     </div>
     ${ab.allowed == null ? '<p class="hint">حد أيام الغياب الشهري غير محدد. اكتبه لهذا الشهر في شيت "الحد الشهري".</p>' : `<div class="notice${ab.excess ? '' : ' info'}" role="status">أيام الغياب في ${esc(ab.label)}: <b class="num">${ab.count}</b> من ${ab.allowed} مسموح بدون خصم حوافز${ab.excess ? ' — <b>تجاوز الحد بـ ' + ab.excess + '، هيتخصم من الحوافز</b>' : ''}</div>`}
     ${factItems ? `<dl class="facts">${factItems}</dl>` : '<div style="height:18px"></div>'}
@@ -639,6 +660,7 @@ function syncStatusUi() {
   const def = S.meta.statuses.find(s => s.key === v);
   $('#recCustomWrap').hidden = v !== 'custom';
   $('#recDestWrap').hidden = !(def && def.needsDestination);
+  $('#recHoursWrap').hidden = !(v && v.startsWith('perm_'));
   if (v === 'custom') $('#recMore').open = true;
 }
 function syncDow() {
@@ -658,7 +680,7 @@ function openRecord(o = {}) {
   const rt = route();
   sel.value = o.emp || (rt.name === 'emp' ? rt.key : S.meta.employees[0].key);
   $('#recDate').value = o.date || S.meta.today;
-  $('#recCustom').value = ''; $('#recDest').value = ''; $('#recNotes').value = '';
+  $('#recCustom').value = ''; $('#recDest').value = ''; $('#recNotes').value = ''; $('#recHours').value = '';
   $('#recMore').open = false;
   $('#recNotice').innerHTML = '';
   pending = null;
@@ -698,9 +720,11 @@ async function submitRecord(extra) {
   if (!status) { notice.innerHTML = '<div class="notice" role="alert">اختار الحالة الأول.</div>'; return; }
   if (!$('#recDate').value) { notice.innerHTML = '<div class="notice" role="alert">اختار التاريخ.</div>'; return; }
   if (status === 'custom' && !$('#recCustom').value.trim()) { notice.innerHTML = '<div class="notice" role="alert">اكتب نص الحالة.</div>'; $('#recCustom').focus(); return; }
+  const needH = $('#recDate').value.slice(0, 7) >= String(S.meta.rules.rulesV2From || '0000-00').slice(0, 7);
+  if (status.startsWith('perm_') && needH && !($('#recHours').value > 0)) { notice.innerHTML = '<div class="notice" role="alert">اكتب عدد ساعات الإذن.</div>'; $('#recHours').focus(); return; }
   const payload = Object.assign({
     employee: $('#recEmp').value, date: $('#recDate').value, status,
-    customText: $('#recCustom').value, destination: $('#recDest').value, notes: $('#recNotes').value
+    customText: $('#recCustom').value, destination: $('#recDest').value, notes: $('#recNotes').value, hours: $('#recHours').value
   }, pending ? { mode: pending.mode } : {}, extra);
   pending = { mode: payload.mode };
   notice.innerHTML = '';
@@ -755,6 +779,42 @@ async function deleteRecord(date, raw) {
     toast('تم حذف التسجيل');
     afterWrite(res.report);
   } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ============================== الكشف الشهري ============================== */
+const fmtD = x => { const p = x.split('-'); return +p[0] + '/' + (+p[1]) + '/' + (+p[2]); };
+function stmtHtml(d) {
+  const s = d.statement, inc = s.includeDeductions;
+  const cell = (dates, ded) => {
+    const dd = inc ? ded : 0;
+    const lines = dates.map(x => `<div>${fmtD(x)}</div>`).join('') + (dd ? `<div class="sm">+ خصم أذونات (${dd})</div>` : '');
+    return [lines || '-----', (dates.length + dd) || '-----'];
+  };
+  const rows = d.rows.map(r => {
+    const a = cell(r.annual, r.annualDeducted), c = cell(r.casual, 0);
+    return `<tr><td>${r.n}</td><td class="b">${esc(r.name)}</td><td>${esc(r.job)}</td><td>${esc(r.law)}</td><td class="b">${esc(r.status)}</td><td>${a[0]}</td><td>${a[1]}</td><td>${c[0]}</td><td>${c[1]}</td></tr>`;
+  }).join('');
+  const logo = u => u ? `<img src="${esc(u)}" alt="">` : '';
+  return `<div style="overflow-x:auto"><section class="stmt">
+    <div class="hd"><div>${logo(s.logoRight)}<div>جمهورية مصر العربية</div><div>الأكاديمية المهنية للمعلمين</div></div>
+      <div class="box">الأكاديمية المهنية للمعلمين هيئة رائدة فى ضمان جودة التنمية المهنية المستمرة لأعضاء هيئة التعليم وفقًا للمعايير العالمية.</div>
+      <div>${logo(s.logoLeft)}<div class="box">${esc(s.unit)}<br>${esc(s.dept)}</div></div></div>
+    <h2>بيان بإجازات العاملين عن شهر ${esc(d.monthLabel)}</h2>
+    <div class="br">الفرع / ${esc(s.branch)}</div>
+    <table><thead><tr><th>م</th><th>الاسم</th><th>الوظيفة</th><th>القانون التابع له<br>81-155</th><th>أصلى / منتدب<br>/إعارة / مأمورية</th><th>تاريخ الإجازة<br>الاعتيادى</th><th>عدد الأيام</th><th>تاريخ الإجازة<br>العارضة</th><th>عدد الأيام</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="sig"><div>${esc(s.specialistTitle)}<br><br>${esc(s.specialistName)}</div><div>${esc(s.managerTitle)}<br><br>${esc(s.managerName)}</div></div>
+    <div class="ft"><b>${esc(s.addr)}</b><br>تليفون: ${esc(s.phone)} &nbsp; فاكس: ${esc(s.fax)} &nbsp; بريد إلكترونى: ${esc(s.email)}</div></section></div>`;
+}
+async function renderStatement(mk) {
+  if (!mk) { const t = S.meta.today; let y = +t.slice(0, 4), m = +t.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } mk = y + '-' + String(m).padStart(2, '0'); }
+  setMain(`<div class="noprint"><p class="crumb"><a href="#/">كل الموظفين</a></p><h1>الكشف الشهري</h1>
+    <div class="row2"><label class="field"><span>الشهر</span><input type="month" id="stMonth" value="${mk}"></label>
+    <div style="align-self:end"><button class="btn primary" id="stPrint" type="button">طباعة / حفظ PDF</button></div></div></div>
+    <div id="stBody"><div class="skeleton" aria-busy="true"></div></div>`);
+  $('#stMonth').onchange = e => { if (e.target.value) renderStatement(e.target.value); };
+  $('#stPrint').onclick = () => window.print();
+  try { const d = await api('statement', { month: mk }); const b = $('#stBody'); if (b) b.innerHTML = stmtHtml(d); }
+  catch (e) { const b = $('#stBody'); if (b) b.innerHTML = `<div class="banner err">${esc(e.message)}</div>`; }
 }
 
 /* ============================== الخروج ============================== */
