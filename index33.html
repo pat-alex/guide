@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>دفتر الحضور والانصراف</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B5D4E'/%3E%3Cpath d='M9 8v16M14 8v16M19 8v16M24 8v16M5 21L27 11' stroke='white' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
-
+3
 <script>
   /* ===================== إعداد الاتصال (اختياري) =====================
      لو عايز الصفحة تفتح جاهزة من غير ما كل واحد يلصق الرابط:
@@ -530,7 +530,7 @@ function renderHome() {
   const inFy = fy.from <= ov.today && ov.today <= fy.to;
   const rows = ov.employees.map(e => {
     const a = e.annual, c = e.casual, q = e.quota;
-    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">لسه ما اتسجلش</span>';
+    const todayHtml = e.todayParts.length ? `<div class="badges">${e.todayParts.map(badge).join('')}</div>` : '<span class="muted">ـــ</span>';
     return `<tr>
       <td class="who"><div><a href="#/e/${encodeURIComponent(e.key)}">${esc(e.name)}</a>${e.nursing ? '<small>ساعة رضاعة مسائى</small>' : ''}</div></td>
       <td class="today" data-label="${inFy ? 'النهاردة' : 'حالة اليوم'}">${inFy ? todayHtml : '<span class="muted">خارج السنة المعروضة</span>'}</td>
